@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "promptcheck"
+version = "0.1.0"
+description = "Golden-case regression tests for LLM prompts: template rendering, assertions, mock and OpenAI-compatible providers, baseline diffing."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "LShowU" }]
+keywords = ["llm", "prompt", "testing", "evaluation", "regression", "golden-tests", "ci"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+promptcheck = "promptcheck.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["promptcheck*"]

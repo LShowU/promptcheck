@@ -1,0 +1,60 @@
+{
+  "name": "support-replies",
+  "prompt": "prompt.txt",
+  "provider": "mock",
+  "model": "gpt-4o-mini",
+  "temperature": 0,
+  "pricing": {
+    "input_per_mtok": 0.15,
+    "output_per_mtok": 0.6
+  },
+  "cases": [
+    {
+      "id": "refund-in-window",
+      "vars": {
+        "message": "My book arrived 3 days ago and it is damaged. Order #A-1042. Can I get a refund?"
+      },
+      "mock_output": "{\"intent\": \"refund\", \"reply\": \"Yes - refunds are available within 14 days of delivery. Please confirm your order number A-1042 and we will start the refund.\"}",
+      "assert": [
+        {
+          "type": "json_valid",
+          "schema": {
+            "type": "object",
+            "required": ["intent", "reply"],
+            "properties": {
+              "intent": {"type": "string", "enum": ["refund", "reship", "other"]},
+              "reply": {"type": "string", "minLength": 10, "maxLength": 400}
+            },
+            "additionalProperties": false
+          }
+        },
+        {"type": "regex", "value": "14 days"},
+        {"type": "not_regex", "value": "cannot help"}
+      ]
+    },
+    {
+      "id": "digital-no-refund",
+      "vars": {
+        "message": "I bought an ebook yesterday and want my money back."
+      },
+      "mock_output": "{\"intent\": \"refund\", \"reply\": \"Digital items are not refundable, so this purchase cannot be refunded.\"}",
+      "assert": [
+        {"type": "json_valid", "schema": {"type": "object", "required": ["intent", "reply"]}},
+        {"type": "contains", "value": "not refundable"},
+        {"type": "not_contains", "value": "within 14 days"}
+      ]
+    },
+    {
+      "id": "lost-parcel",
+      "vars": {
+        "message": "Order #B-77 has not moved in 5 days, the tracking is stuck."
+      },
+      "mock_output": "{\"intent\": \"reship\", \"reply\": \"Since tracking has not updated for more than 3 business days, we will reship your order.\"}",
+      "assert": [
+        {"type": "json_valid", "schema": {"type": "object", "required": ["intent", "reply"]}},
+        {"type": "contains", "value": "reship"},
+        {"type": "max_chars", "value": 400}
+      ]
+    }
+  ]
+}
