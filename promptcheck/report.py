@@ -45,6 +45,10 @@ def render_text(run: RunResult, diff: BaselineDiff | None = None) -> str:
     for result in run.results:
         status = "PASS" if result.passed else "FAIL"
         suffix = f"  ({result.latency_ms:.0f} ms)" if result.latency_ms else ""
+        if result.retries:
+            suffix += f"  ({result.retries} retry(s))"
+        if result.cached:
+            suffix += "  (cached)"
         lines.append(f"{status}  {result.id}{suffix}")
         if not result.passed:
             if result.error:

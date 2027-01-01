@@ -8,11 +8,13 @@ from pathlib import Path
 
 from . import __version__
 from .baseline import compare_baseline, load_baseline, save_baseline
+from .cache import ResponseCache
 from .providers import ProviderError, build_provider
 from .report import render_markdown, render_text, to_json
 from .runner import SuiteError, load_suite, run_suite
 
 DEFAULT_BASELINE = ".promptcheck/baseline.json"
+DEFAULT_CACHE = ".promptcheck/cache.json"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,6 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--baseline", default=DEFAULT_BASELINE, metavar="FILE", help=f"baseline file (default: {DEFAULT_BASELINE})")
     run.add_argument("--save-baseline", action="store_true", help="write the current results to the baseline file")
     run.add_argument("--compare-baseline", action="store_true", help="compare against the baseline file and flag regressions")
+    run.add_argument("--jobs", type=int, default=1, metavar="N", help="run N cases concurrently (default: 1, sequential)")
+    run.add_argument("--retries", type=int, default=3, metavar="N", help="retry transient provider failures N times (default: 3)")
+    run.add_argument("--backoff", type=float, default=0.5, metavar="SEC", help="base retry backoff in seconds (default: 0.5)")
+    run.add_argument("--cache", nargs="?", const=".promptcheck/cache.json", default=None, metavar="FILE",
+                     help="cache provider responses to FILE (default: .promptcheck/cache.json)")
+    run.add_argument("--no-cache", action="store_true", help="disable the response cache even when --cache was not given")
     run.add_argument("--report", choices=("text", "markdown", "json"), default="text", help="report format (default: text)")
     run.add_argument("-o", "--output", metavar="FILE", help="write the report to FILE instead of stdout")
     return parser
@@ -63,7 +71,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"promptcheck: {exc}", file=sys.stderr)
         return 2
 
-    run = run_suite(suite, provider, model=args.model or suite.model, temperature=args.temperature)
+    cache = None
+    if args.cache and not args.no_cache:
+        cache = ResponseCache(args.cache)
+
+    try:
+        run = run_suite(
+            suite,
+            provider,
+            model=args.model or suite.model,
+            temperature=args.temperature,
+            jobs=args.jobs,
+            retries=args.retries,
+            backoff=args.backoff,
+            cache=cache,
+        )
+    except ValueError as exc:
+        print(f"promptcheck: {exc}", file=sys.stderr)
+        return 2
 
     baseline_path = Path(args.baseline)
     diff = None

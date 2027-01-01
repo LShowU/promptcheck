@@ -135,6 +135,8 @@ The JSON Schema subset covers `type` (string or list), `enum`, `const`, `require
 
 ```
 promptcheck run SUITE [--provider mock|openai] [--model NAME] [--temperature F]
+                      [--jobs N] [--retries N] [--backoff SEC]
+                      [--cache [FILE]] [--no-cache]
                       [--baseline FILE] [--save-baseline] [--compare-baseline]
                       [--report text|markdown|json] [-o FILE]
 ```
@@ -144,11 +146,29 @@ promptcheck run SUITE [--provider mock|openai] [--model NAME] [--temperature F]
 | `--provider` | `mock` or `openai`; defaults to the suite's `provider` (or `mock`). |
 | `--model` | Overrides the suite's `model`. |
 | `--temperature` | Overrides the suite's `temperature`. |
+| `--jobs N` | Run N cases concurrently on a thread pool (default: 1, sequential). Results always come back in case order. |
+| `--retries N` | Retry transient provider failures up to N extra times (default: 3). Only 429 / 5xx / network errors are retried. |
+| `--backoff SEC` | Base retry backoff in seconds; grows as `backoff * 2**(n-1)` with jitter, capped at 8s. |
+| `--cache [FILE]` | Cache provider responses to FILE (default: `.promptcheck/cache.json`). Keyed by provider, model, temperature and the rendered prompt. |
+| `--no-cache` | Disable the response cache. |
 | `--baseline FILE` | Baseline location (default: `.promptcheck/baseline.json`). |
 | `--save-baseline` | Write the current run to the baseline file after the run. |
 | `--compare-baseline` | Compare the run with the baseline before reporting; fails when a case regressed. |
 | `--report` | `text` (default), `markdown`, or `json`. |
 | `-o, --output` | Write the report to a file instead of stdout. |
+
+### Concurrency, retries and the cache
+
+- **Concurrency.** `--jobs 8` turns a 100-case suite from minutes into seconds. The
+  provider must be thread-safe (the built-in ones are). One failing case never
+  aborts the others; its error is recorded on that case.
+- **Retries.** A 429, a 5xx or a connection error is retried with exponential
+  backoff. 400/401/403 are *not* retried — the request itself is wrong. The
+  result's `attempts` (and `retries`) tells you how many tries it took.
+- **Cache.** With `--cache` a second run of the same suite costs zero tokens.
+  The cache is re-checked against the assertions on every run, so a cached
+  output can never hide a failing assertion. Delete the file or pass
+  `--no-cache` to force fresh calls.
 
 ### Baseline workflow
 
